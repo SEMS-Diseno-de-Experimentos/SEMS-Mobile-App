@@ -4,6 +4,13 @@ class EnergyReading {
   final double kwh;
   final double cost;
   const EnergyReading({required this.date, required this.kwh, required this.cost});
+
+  static double parseEstimatedCost(Map<String, dynamic> json, {double fallbackTariff = 0.78}) {
+    final rawCost = json['estimated_cost'] ?? json['cost_estimate_soles'] ?? json['estimated_amount'];
+    if (rawCost is num) return rawCost.toDouble();
+    final kwh = (json['energy_kwh'] as num?)?.toDouble() ?? 0.0;
+    return kwh * fallbackTariff;
+  }
 }
 
 /// Consumption breakdown per device.
