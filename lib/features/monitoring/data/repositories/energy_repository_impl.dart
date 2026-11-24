@@ -110,19 +110,21 @@ class EnergyRepositoryImpl {
       if (list.isEmpty) throw Exception();
       
       double totalKwh = 0.0;
+      double totalCost = 0.0;
       for (var r in list) {
         totalKwh += (r['energy_kwh'] as num?)?.toDouble() ?? 0.0;
+        totalCost += EnergyReading.parseEstimatedCost(Map<String, dynamic>.from(r as Map));
       }
       
       return ConsumptionSummary(
         weekly: [
-           PeriodSummary(key: 'w1', label: 'Sem 1', kwh: totalKwh * 0.25, cost: totalKwh * 0.25 * 0.78),
-           PeriodSummary(key: 'w2', label: 'Sem 2', kwh: totalKwh * 0.25, cost: totalKwh * 0.25 * 0.78),
-           PeriodSummary(key: 'w3', label: 'Sem 3', kwh: totalKwh * 0.25, cost: totalKwh * 0.25 * 0.78),
-           PeriodSummary(key: 'w4', label: 'Sem 4', kwh: totalKwh * 0.25, cost: totalKwh * 0.25 * 0.78),
+           PeriodSummary(key: 'w1', label: 'Sem 1', kwh: totalKwh * 0.25, cost: totalCost * 0.25),
+           PeriodSummary(key: 'w2', label: 'Sem 2', kwh: totalKwh * 0.25, cost: totalCost * 0.25),
+           PeriodSummary(key: 'w3', label: 'Sem 3', kwh: totalKwh * 0.25, cost: totalCost * 0.25),
+           PeriodSummary(key: 'w4', label: 'Sem 4', kwh: totalKwh * 0.25, cost: totalCost * 0.25),
         ],
         monthly: [
-           PeriodSummary(key: 'm1', label: 'Actual', kwh: totalKwh, cost: totalKwh * 0.78),
+           PeriodSummary(key: 'm1', label: 'Actual', kwh: totalKwh, cost: totalCost),
         ],
       );
     } catch (_) {
