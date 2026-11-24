@@ -9,6 +9,17 @@ class EnergyRepositoryImpl {
   static const String _consumptionsBase = '/api/v1/device-consumptions';
   static const String _readingsBase = '/api/v1/energy-readings';
 
+  static String? peruCalendarDay(String? isoTimestamp) {
+    if (isoTimestamp == null || isoTimestamp.isEmpty) return null;
+    final parsed = DateTime.tryParse(isoTimestamp);
+    if (parsed == null) return null;
+    final peruTime = parsed.toUtc().subtract(const Duration(hours: 5));
+    final y = peruTime.year.toString().padLeft(4, '0');
+    final m = peruTime.month.toString().padLeft(2, '0');
+    final d = peruTime.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
   static Future<List<EnergyMeter>> getMeters() async {
     try {
       final user = await AuthRepositoryImpl.getMe();
