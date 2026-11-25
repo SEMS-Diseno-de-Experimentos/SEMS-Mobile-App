@@ -160,4 +160,8 @@ class EnergyRepositoryImpl {
       );
     }
   }
+
+  static Future<void> deactivateMeter(String meterId) async {
+    await api.patch('$_metersBase/$meterId/deactivate');
+  }
 }
