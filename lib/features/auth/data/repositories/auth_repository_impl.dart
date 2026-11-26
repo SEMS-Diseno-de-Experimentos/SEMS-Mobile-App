@@ -28,6 +28,14 @@ class AuthRepositoryImpl {
     }
   }
 
+  static String extractUserId(Map<String, dynamic> payload) {
+    return (payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] ??
+            payload['userId'] ??
+            payload['sub'] ??
+            '')
+        .toString();
+  }
+
   static User? _decodeToken(String token) {
     final payload = decodeJwtPayload(token);
     if (payload == null) return null;
