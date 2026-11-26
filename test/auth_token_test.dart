@@ -25,5 +25,11 @@ void main() {
     test('returns null for malformed token', () {
       expect(AuthRepositoryImpl.decodeJwtPayload('invalid.token'), isNull);
     });
+
+    test('extractUserId resolves claim priority', () {
+      expect(AuthRepositoryImpl.extractUserId({'userId': 'u1', 'sub': 'u2'}), 'u1');
+      expect(AuthRepositoryImpl.extractUserId({'sub': 'u2'}), 'u2');
+      expect(AuthRepositoryImpl.extractUserId({}), '');
+    });
   });
 }
