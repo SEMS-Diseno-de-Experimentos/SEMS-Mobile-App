@@ -3,6 +3,7 @@ import 'package:flutter_application_1/features/alerts/domain/entities/alert.dart
 import 'package:flutter_application_1/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:flutter_application_1/features/devices/data/repositories/devices_repository_impl.dart';
 import 'package:flutter_application_1/features/devices/domain/entities/device.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AlertsRepositoryImpl {
   static const String _base = '/api/v1';
