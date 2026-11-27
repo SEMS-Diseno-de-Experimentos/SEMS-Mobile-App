@@ -25,4 +25,15 @@ void main() {
 
     expect(find.byType(TextFormField), findsAtLeastNWidgets(2));
   });
+
+  testWidgets('LoginScreen shows submit button', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: LoginScreen(),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(ElevatedButton), findsAtLeastNWidgets(1));
+  });
 }
