@@ -35,7 +35,9 @@ class AnalyticsRepositoryImpl {
       if (list.isNotEmpty) {
         recs = list.map((r) {
           final id = r['id']?.toString() ?? '';
-          final isApplied = r['status']?.toString().toUpperCase() == 'APPLIED' || appliedIds.contains(id);
+          final isApplied = r['status']?.toString().toUpperCase() == 'APPLIED' ||
+              r['applied_at'] != null ||
+              appliedIds.contains(id);
           return Recommendation(
             id: id,
             title: r['title']?.toString() ?? '',
@@ -105,13 +107,15 @@ class AnalyticsRepositoryImpl {
         final p = list.first;
         final baseCost = (p['estimated_amount'] as num?)?.toDouble() ?? 0.0;
         final baseKwh = (p['estimated_kwh'] as num?)?.toDouble() ?? 0.0;
+        final marginPct = (p['error_margin_percentage'] as num?)?.toDouble() ?? 5.0;
+        final confidence = (1.0 - (marginPct / 100.0)).clamp(0.0, 1.0);
         final finalCost = (baseCost - totalAppliedSavings).clamp(0.0, double.infinity);
         final finalKwh = (baseKwh - (totalAppliedSavings / 0.78)).clamp(0.0, double.infinity);
 
         return BillPrediction(
           projectedCost: finalCost,
           projectedKwh: finalKwh,
-          confidence: 0.95,
+          confidence: confidence,
           closingDate: p['period_end']?.toString() ?? DateTime.now().add(const Duration(days: 15)).toIso8601String(),
         );
       }

@@ -2,6 +2,8 @@
 
 Aplicación móvil oficial de **SEMS (Smart Energy Management System)** desarrollada en **Flutter**, diseñada para la gestión, optimización y telemetría de energía inteligente para cadenas de retail y establecimientos comerciales.
 
+> **Sprint 4 (v2.0.0):** Alineación de contratos con el Backend (JWT `base64url`, coste estimado por lectura, agrupación en zona horaria Perú UTC-5, desactivación de medidores vía `PATCH` y mapeo de `status`/`error_margin_percentage` en analítica).
+
 ---
 
 ## 📱 Tecnologías y Arquitectura

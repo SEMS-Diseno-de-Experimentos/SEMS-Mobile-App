@@ -130,4 +130,19 @@ class SubscriptionsRepositoryImpl {
       });
     }
   }
+
+  static Future<String?> createCheckoutSession({
+    required String subscriptionId,
+    required String planName,
+    required double amount,
+  }) async {
+    final response = await api.post('/api/v1/payments/checkout-session', data: {
+      'subscription_id': subscriptionId,
+      'plan_name': planName.isNotEmpty ? 'SEMS $planName' : 'SEMS',
+      'amount': amount,
+      'currency': 'pen',
+    });
+    final data = response.data as Map<String, dynamic>?;
+    return data?['url']?.toString();
+  }
 }
