@@ -9,6 +9,17 @@ class EnergyRepositoryImpl {
   static const String _consumptionsBase = '/api/v1/device-consumptions';
   static const String _readingsBase = '/api/v1/energy-readings';
 
+  static String? peruCalendarDay(String? isoTimestamp) {
+    if (isoTimestamp == null || isoTimestamp.isEmpty) return null;
+    final parsed = DateTime.tryParse(isoTimestamp);
+    if (parsed == null) return null;
+    final peruTime = parsed.toUtc().subtract(const Duration(hours: 5));
+    final y = peruTime.year.toString().padLeft(4, '0');
+    final m = peruTime.month.toString().padLeft(2, '0');
+    final d = peruTime.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
   static Future<List<EnergyMeter>> getMeters() async {
     try {
       final user = await AuthRepositoryImpl.getMe();
@@ -99,19 +110,21 @@ class EnergyRepositoryImpl {
       if (list.isEmpty) throw Exception();
       
       double totalKwh = 0.0;
+      double totalCost = 0.0;
       for (var r in list) {
         totalKwh += (r['energy_kwh'] as num?)?.toDouble() ?? 0.0;
+        totalCost += EnergyReading.parseEstimatedCost(Map<String, dynamic>.from(r as Map));
       }
       
       return ConsumptionSummary(
         weekly: [
-           PeriodSummary(key: 'w1', label: 'Sem 1', kwh: totalKwh * 0.25, cost: totalKwh * 0.25 * 0.78),
-           PeriodSummary(key: 'w2', label: 'Sem 2', kwh: totalKwh * 0.25, cost: totalKwh * 0.25 * 0.78),
-           PeriodSummary(key: 'w3', label: 'Sem 3', kwh: totalKwh * 0.25, cost: totalKwh * 0.25 * 0.78),
-           PeriodSummary(key: 'w4', label: 'Sem 4', kwh: totalKwh * 0.25, cost: totalKwh * 0.25 * 0.78),
+           PeriodSummary(key: 'w1', label: 'Sem 1', kwh: totalKwh * 0.25, cost: totalCost * 0.25),
+           PeriodSummary(key: 'w2', label: 'Sem 2', kwh: totalKwh * 0.25, cost: totalCost * 0.25),
+           PeriodSummary(key: 'w3', label: 'Sem 3', kwh: totalKwh * 0.25, cost: totalCost * 0.25),
+           PeriodSummary(key: 'w4', label: 'Sem 4', kwh: totalKwh * 0.25, cost: totalCost * 0.25),
         ],
         monthly: [
-           PeriodSummary(key: 'm1', label: 'Actual', kwh: totalKwh, cost: totalKwh * 0.78),
+           PeriodSummary(key: 'm1', label: 'Actual', kwh: totalKwh, cost: totalCost),
         ],
       );
     } catch (_) {
@@ -146,5 +159,9 @@ class EnergyRepositoryImpl {
         ],
       );
     }
+  }
+
+  static Future<void> deactivateMeter(String meterId) async {
+    await api.patch('$_metersBase/$meterId/deactivate');
   }
 }

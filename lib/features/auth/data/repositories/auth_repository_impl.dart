@@ -11,17 +11,35 @@ class AuthRepositoryImpl {
     return User.fromJson(data);
   }
 
-  static User? _decodeToken(String token) {
+  static Map<String, dynamic>? decodeJwtPayload(String token) {
     try {
       final parts = token.split('.');
       if (parts.length != 3) return null;
 
-      String normalized = parts[1];
+      String normalized = parts[1].replaceAll('-', '+').replaceAll('_', '/');
       while (normalized.length % 4 != 0) {
         normalized += '=';
       }
 
-      final payload = jsonDecode(utf8.decode(base64Url.decode(normalized)));
+      final decoded = utf8.decode(base64.decode(normalized));
+      return jsonDecode(decoded) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String extractUserId(Map<String, dynamic> payload) {
+    return (payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] ??
+            payload['userId'] ??
+            payload['sub'] ??
+            '')
+        .toString();
+  }
+
+  static User? _decodeToken(String token) {
+    final payload = decodeJwtPayload(token);
+    if (payload == null) return null;
+    try {
       final email = payload['email'] ?? payload['emailAddress'] ?? '';
 
       final String idClaim = payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] ??
