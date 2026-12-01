@@ -45,7 +45,8 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          # AGP 9 y su lint necesitan JDK 21 (usan List.removeLast).
+          java-version: "21"
 
       - uses: subosito/flutter-action@v2
         with:
