@@ -13,8 +13,10 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _emailCtrl = TextEditingController(text: 'colladojeanfabio@gmail.com');
-  final _passCtrl = TextEditingController(text: 'disenio123');
+  // Los campos empiezan vacios. Antes venian rellenados con la cuenta real de
+  // un integrante del equipo: cualquiera que abriera la app entraba con ella.
+  final _emailCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
   bool _error = false;
 
   @override
