@@ -2,6 +2,10 @@ import 'dart:math';
 import 'package:flutter_application_1/core/config/api.dart';
 import 'package:flutter_application_1/features/devices/data/repositories/devices_repository_impl.dart';
 
+/// Carga datos de ejemplo en una cuenta.
+///
+/// Solo para pruebas y cuentas de demostracion creadas a proposito: escribe en
+/// el backend real. La app ya no lo llama al iniciar sesion ni al registrarse.
 class DemoSeeder {
   static Future<void> ensureSeeded(String userId) async {
     try {
@@ -249,7 +253,7 @@ class DemoSeeder {
                 'timestamp': timestamp,
                 'reading_type': 'CONSUMPTION',
                 'phase': '1',
-              }).catchError((_) => null),
+              }).then((_) {}, onError: (_) {}),
             );
           }
         }
