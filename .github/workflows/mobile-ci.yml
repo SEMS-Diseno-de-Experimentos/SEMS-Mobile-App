@@ -1,0 +1,65 @@
+# Integracion continua de la aplicacion movil.
+#
+# Analiza y prueba en cada push y pull request, y en develop y main compila
+# un APK que se puede descargar desde la ejecucion para distribuirlo con
+# Firebase App Distribution (Video App Validation).
+name: Mobile CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: mobile-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      # Los avisos de estilo (info) no rompen el build; los errores y las
+      # advertencias si.
+      - run: flutter analyze --no-fatal-infos
+
+      # La prueba de punta a punta se omite sola sin SEMS_E2E_EMAIL: el CI no
+      # tiene un backend levantado ni credenciales reales.
+      - run: flutter test
+
+  build-android:
+    needs: analyze-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          # AGP 9 y su lint necesitan JDK 21 (usan List.removeLast).
+          java-version: "21"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      # La URL del backend se fija al compilar; no es secreta.
+      - run: flutter build apk --release --dart-define=API_URL=https://sems-backend-diseno.onrender.com
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sems-android-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14

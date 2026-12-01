@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Configuracion local: se pasa con --dart-define-from-file=.env y no se versiona.
+.env

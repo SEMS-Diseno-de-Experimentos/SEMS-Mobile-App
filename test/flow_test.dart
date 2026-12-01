@@ -11,6 +11,17 @@ import 'package:flutter_application_1/features/analytics/data/repositories/analy
 import 'package:flutter_application_1/core/utils/demo_seeder.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+// Prueba de punta a punta contra un backend real. Las credenciales salen del
+// entorno y no del codigo: antes estaba escrita la cuenta real de un integrante.
+//
+//   SEMS_E2E_EMAIL=... SEMS_E2E_PASSWORD=... \
+//     flutter test test/flow_test.dart --dart-define=API_URL=http://localhost:8080
+//
+// Sin esas variables la prueba se omite, para que `flutter test` y el CI no
+// dependan de que haya un backend levantado.
+final _email = Platform.environment['SEMS_E2E_EMAIL'];
+final _password = Platform.environment['SEMS_E2E_PASSWORD'];
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
@@ -18,16 +29,16 @@ void main() {
 
   test('Flujo completo autenticado contra el backend local', () async {
     print('1. Login con cuenta principal...');
-    final auth = await AuthRepositoryImpl.login('colladojeanfabio@gmail.com', 'disenio123');
+    final auth = await AuthRepositoryImpl.login(_email!, _password!);
     expect(auth.token.isNotEmpty, true);
-    expect(auth.user.email, 'colladojeanfabio@gmail.com');
+    expect(auth.user.email, _email!.toLowerCase());
     print('   Token OK, User=${auth.user.fullName}');
 
     await TokenStore.set(auth.token);
 
     print('2. GetMe...');
     final me = await AuthRepositoryImpl.getMe();
-    expect(me.email, 'colladojeanfabio@gmail.com');
+    expect(me.email, _email!.toLowerCase());
     print('   GetMe OK: ${me.id}');
 
     print('3. Dashboard Summary...');
@@ -108,5 +119,9 @@ void main() {
     }
 
     print('\n=== ¡TODAS LAS NUEVAS CARACTERÍSTICAS AUTOMÁTICAS FUNCIONAN AL 100%! ===');
-  }, timeout: const Timeout(Duration(minutes: 2)));
+  },
+      timeout: const Timeout(Duration(minutes: 2)),
+      skip: _email == null || _password == null
+          ? 'Set SEMS_E2E_EMAIL and SEMS_E2E_PASSWORD to run it against a backend'
+          : false);
 }

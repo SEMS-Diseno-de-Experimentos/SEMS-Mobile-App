@@ -5,13 +5,9 @@ import 'package:flutter_application_1/core/providers/language_provider.dart';
 import 'package:flutter_application_1/core/providers/theme_provider.dart';
 import 'package:flutter_application_1/core/config/theme.dart';
 import 'package:flutter_application_1/core/config/routes.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  try {
-    await dotenv.load(fileName: ".env");
-  } catch (_) {}
   runApp(
     MultiProvider(
       providers: [

@@ -71,7 +71,7 @@ class AlertsRepositoryImpl {
       currentKwh = devices.where((d) => d.status == DeviceStatus.active).length * 20.0;
     }
 
-    if (goal != null && goal > 0 && currentKwh > 0) {
+    if (goal > 0 && currentKwh > 0) {
       if (currentKwh >= goal) {
         final savedStatus = prefs.getString('alert_status_goal_exceeded_${user.id}');
         final alertStatus = savedStatus == 'resolved'

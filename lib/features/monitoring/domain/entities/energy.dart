@@ -34,12 +34,13 @@ class EnergyMeter {
   final String meterId;
   final String name;
   final bool active;
-  final double lastReadingKwh;
+  /// Potencia de la ultima lectura, en kW.
+  final double lastReadingKw;
   const EnergyMeter({
     required this.meterId,
     required this.name,
     required this.active,
-    required this.lastReadingKwh,
+    required this.lastReadingKw,
   });
 }
 

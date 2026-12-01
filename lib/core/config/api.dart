@@ -1,18 +1,17 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 
-/// Base URL for the SEMS C# backend.
-String get kApiBaseUrl {
-  try {
-    if (dotenv.isInitialized) {
-      final url = dotenv.env['API_URL'];
-      if (url != null && url.isNotEmpty) return url;
-    }
-  } catch (_) {}
-  return 'http://localhost:8080';
-}
+/// URL base del backend de SEMS.
+///
+/// Se fija al compilar con `--dart-define=API_URL=...` (o
+/// `--dart-define-from-file=.env` en desarrollo). Por defecto apunta a
+/// produccion: antes caia en localhost, y un APK instalado en un telefono real
+/// no tenia a que conectarse.
+const String kApiBaseUrl = String.fromEnvironment(
+  'API_URL',
+  defaultValue: 'https://sems-backend-diseno.onrender.com',
+);
 
 // ─── Token Storage ────────────────────────────────────────────────────────────
 const _storage = FlutterSecureStorage();
@@ -78,6 +77,10 @@ Dio _createDio() {
       if (token != null && token.isNotEmpty) {
         options.headers['Authorization'] = 'Bearer $token';
       }
+      // El backend responde los errores en el idioma que pide el cliente; se
+      // usa el mismo que eligio la persona en la app (espanol por defecto).
+      final prefs = await SharedPreferences.getInstance();
+      options.headers['Accept-Language'] = prefs.getString('sems-lang') == 'en' ? 'en-US' : 'es-419';
       handler.next(options);
     },
     onError: (error, handler) {
