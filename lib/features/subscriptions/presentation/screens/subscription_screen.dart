@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_application_1/core/providers/language_provider.dart';
 import 'package:flutter_application_1/features/subscriptions/data/repositories/subscriptions_repository_impl.dart';
 import 'package:flutter_application_1/features/subscriptions/domain/entities/billing.dart';
@@ -59,10 +60,15 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     }
   }
 
-  void _upgrade(String planId, String planName, double price) async {
+  void _upgrade(SubscriptionPlan plan) async {
     setState(() => _checkoutLoading = true);
     try {
-      await SubscriptionsRepositoryImpl.subscribeToPlan(planId, planName, price, false);
+      final url = await SubscriptionsRepositoryImpl.changePlan(plan, _sub);
+      if (url != null) {
+        // El pago se hace en Stripe, fuera de la app. Al volver, el plan ya
+        // esta activo si el pago se confirmo: se refresca al deslizar.
+        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      }
       await _loadData();
     } catch (e) {
       if (mounted) {
@@ -141,7 +147,17 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        lang.t("Se renueva el ${_sub!.renewalDate}", "Renews on ${_sub!.renewalDate}"),
+                        switch (_sub!.status) {
+                          SubscriptionStatus.trial => lang.t(
+                              "Prueba gratis: quedan ${_sub!.trialDaysLeft ?? 0} días (hasta el ${_sub!.renewalDate})",
+                              "Free trial: ${_sub!.trialDaysLeft ?? 0} days left (until ${_sub!.renewalDate})"),
+                          SubscriptionStatus.expired => lang.t(
+                              "Tu prueba terminó. Elige un plan para seguir agregando locales y medidores.",
+                              "Your trial ended. Choose a plan to keep adding sites and meters."),
+                          _ => _sub!.renewalDate.isEmpty
+                              ? lang.t("Plan activo", "Active plan")
+                              : lang.t("Vigente hasta el ${_sub!.renewalDate}", "Valid until ${_sub!.renewalDate}"),
+                        },
                         style: const TextStyle(color: Colors.white70, fontSize: 12),
                       ),
                     ],
@@ -203,7 +219,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                           variant: isCurrent ? SemsButtonVariant.outline : SemsButtonVariant.primary,
                           isFullWidth: true,
                           isLoading: _checkoutLoading,
-                          onPressed: isCurrent ? null : () => _upgrade(p.id, p.name, p.price),
+                          onPressed: isCurrent ? null : () => _upgrade(p),
                         ),
                       ],
                     ),

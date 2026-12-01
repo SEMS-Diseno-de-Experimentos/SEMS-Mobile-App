@@ -1,5 +1,7 @@
 /// Subscription status.
-enum SubscriptionStatus { active, trial, canceled, pastDue }
+/// Estado de la suscripcion. `expired` es la prueba gratis vencida: la cuenta
+/// conserva sus datos pero no puede crecer hasta pagar un plan.
+enum SubscriptionStatus { active, trial, expired, canceled, pastDue }
 
 /// Subscription plan.
 class SubscriptionPlan {
@@ -28,6 +30,10 @@ class Subscription {
   final String renewalDate;
   final double price;
   final String period;
+
+  /// Dias que quedan de prueba gratis; null si no esta en prueba.
+  final int? trialDaysLeft;
+
   Subscription({
     required this.id,
     required this.planId,
@@ -36,6 +42,7 @@ class Subscription {
     required this.renewalDate,
     required this.price,
     required this.period,
+    this.trialDaysLeft,
   });
 }
 

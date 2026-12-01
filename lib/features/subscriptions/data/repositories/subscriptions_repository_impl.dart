@@ -15,40 +15,68 @@ class SubscriptionsRepositoryImpl {
         name: (json['Name'] ?? json['name'] ?? '').toString(),
         price: (json['Price'] as num?)?.toDouble() ?? double.tryParse(json['Price']?.toString() ?? '0') ?? 0.0,
         period: (json['BillingPeriod'] ?? json['billing_period'] ?? 'mes').toString(),
-        features: (json['PlanFeatures'] as List?)?.map((f) => f['FeatureName']?.toString() ?? f['FeatureValue']?.toString() ?? '').toList() ?? [],
+        features: planFeatures(json['PlanFeatures'] as List?),
         recommended: (json['Name'] ?? json['name'] ?? '').toString().toLowerCase().contains('pro'),
       );
     }).toList();
   }
+
+  /// Suscripcion vigente: la pagada si hay una, si no la prueba (en curso o
+  /// vencida). Antes la prueba se mostraba como "activa" y sin fecha de fin.
+  /// Caracteristicas visibles de un plan, como en la web: con su cupo cuando lo
+  /// tiene, y sin el identificador de precio de Stripe, que es interno.
+  static List<String> planFeatures(List? crudas) => (crudas ?? [])
+      .where((f) => f['FeatureCode']?.toString() != 'STRIPE_PRICE_ID')
+      .map((f) {
+        final nombre = f['FeatureName']?.toString() ?? '';
+        final valor = f['FeatureValue']?.toString() ?? '';
+        if (nombre.isEmpty) return valor;
+        return valor.isEmpty || valor == 'enabled' || valor == 'true' ? nombre : '$nombre: $valor';
+      })
+      .where((t) => t.isNotEmpty)
+      .toList();
 
   static Future<Subscription?> getActiveSubscription() async {
     final user = await AuthRepositoryImpl.getMe();
     try {
       final response = await api.get('$_baseSub/users/${user.id}');
       final data = response.data as List;
-      final active = data.where((s) {
-        final st = (s['Status'] ?? s['status'])?.toString().toUpperCase();
-        return st == 'ACTIVE' || st == 'TRIAL';
-      }).toList();
-      if (active.isEmpty) return null;
+      String estado(dynamic s) => (s['Status'] ?? s['status'])?.toString().toUpperCase() ?? '';
+      final sub = data.where((s) => estado(s) == 'ACTIVE').firstOrNull ??
+          data.where((s) => estado(s) == 'TRIAL' || estado(s) == 'EXPIRED').firstOrNull;
+      if (sub == null) return null;
 
-      final sub = active.first;
       final plans = await getPlans();
       final planId = (sub['PlanID'] ?? sub['plan_id'])?.toString() ?? '';
       final plan = plans.where((p) => p.id == planId).firstOrNull;
-
+      final fin = (sub['EndDate'] ?? sub['end_date'])?.toString();
+      final status = switch (estado(sub)) {
+        'TRIAL' => SubscriptionStatus.trial,
+        'EXPIRED' => SubscriptionStatus.expired,
+        _ => SubscriptionStatus.active,
+      };
       return Subscription(
         id: (sub['SubscriptionID'] ?? sub['subscription_id'])?.toString() ?? '',
         planId: planId,
         planName: plan?.name ?? 'Plan Comercial',
-        status: SubscriptionStatus.active,
-        renewalDate: (sub['EndDate'] ?? sub['end_date'])?.toString() ?? DateTime.now().add(const Duration(days: 30)).toIso8601String(),
+        status: status,
+        renewalDate: (fin ?? '').length >= 10 ? fin!.substring(0, 10) : (fin ?? ''),
         price: plan?.price ?? 0.0,
         period: plan?.period ?? 'mes',
+        trialDaysLeft: status == SubscriptionStatus.trial ? trialDaysLeft(fin, DateTime.now()) : null,
       );
     } catch (e) {
       return null;
     }
+  }
+
+  /// Dias de prueba que quedan, redondeando hacia arriba: con medio dia por
+  /// delante todavia queda "1 dia", no "0".
+  static int? trialDaysLeft(String? finIso, DateTime ahora) {
+    final fin = finIso == null ? null : DateTime.tryParse(finIso);
+    if (fin == null) return null;
+    final horas = fin.difference(ahora).inMinutes / 60.0;
+    return horas <= 0 ? 0 : (horas / 24).ceil();
   }
 
   static Future<List<PaymentMethod>> getPaymentMethods() async {
@@ -86,63 +114,41 @@ class SubscriptionsRepositoryImpl {
     }
   }
 
-  static Future<void> subscribeToPlan(String planId, String planName, double amount, bool simulate) async {
+  /// Pagina a la que vuelve Stripe al terminar el pago. Es la de la web: el
+  /// webhook activa el plan en el servidor, y la app lo ve al refrescar.
+  static const String _webSubscriptionUrl =
+      'https://sems-web-application-fyld.vercel.app/subscription';
+
+  /// Cambia de plan.
+  ///
+  /// Bajar a un plan mas barato desde uno pagado se hace directo. Subir de
+  /// plan, o salir de la prueba gratis, pasa por el pago: antes la app
+  /// registraba una tarjeta inventada y un pago simulado y cambiaba el plan
+  /// sin cobrar, y el servidor ya no lo permite.
+  ///
+  /// Devuelve la URL de pago que hay que abrir, o null si el cambio ya se hizo.
+  static Future<String?> changePlan(SubscriptionPlan nuevo, Subscription? actual) async {
     final user = await AuthRepositoryImpl.getMe();
-
-    if (simulate && amount > 0) {
-      final methods = await getPaymentMethods();
-      String pmId = '';
-      if (methods.isEmpty) {
-        await api.post('/api/v1/payment-methods', data: {
-          'user_id': user.id,
-          'type': 'card',
-          'stripe_payment_method_id': 'pm_fake_${DateTime.now().millisecondsSinceEpoch}',
-          'is_default': true,
-        });
-        final newMethods = await getPaymentMethods();
-        if (newMethods.isNotEmpty) pmId = newMethods.first.id;
-      } else {
-        pmId = methods.first.id;
-      }
-
-      if (pmId.isNotEmpty) {
-        final sub = await getActiveSubscription();
-        await api.post('/api/v1/payments/process', data: {
-          'user_id': user.id,
-          'payment_method_id': pmId,
-          'subscription_id': sub?.id,
-          'amount': amount,
-          'currency': 'pen',
-          'payment_method': 'card',
-        });
-      }
+    final esBajada = actual != null &&
+        actual.status == SubscriptionStatus.active &&
+        nuevo.price < actual.price;
+    if (esBajada) {
+      await api.patch('$_baseSub/${actual.id}/change-plan', data: {'new_plan_id': nuevo.id});
+      return null;
     }
 
-    final sub = await getActiveSubscription();
-    if (sub != null) {
-      await api.patch('$_baseSub/${sub.id}/change-plan', data: {
-        'new_plan_id': planId,
-      });
-    } else {
-      await api.post(_baseSub, data: {
-        'user_id': user.id,
-        'plan_id': planId,
-      });
-    }
-  }
-
-  static Future<String?> createCheckoutSession({
-    required String subscriptionId,
-    required String planName,
-    required double amount,
-  }) async {
     final response = await api.post('/api/v1/payments/checkout-session', data: {
-      'subscription_id': subscriptionId,
-      'plan_name': planName.isNotEmpty ? 'SEMS $planName' : 'SEMS',
-      'amount': amount,
-      'currency': 'pen',
+      'user_id': user.id,
+      'plan_id': nuevo.id,
+      if (actual != null && actual.id.isNotEmpty) 'subscription_id': actual.id,
+      'success_url': '$_webSubscriptionUrl?paid=1',
+      'cancel_url': _webSubscriptionUrl,
     });
     final data = response.data as Map<String, dynamic>?;
-    return data?['url']?.toString();
+    final url = data?['url']?.toString() ?? data?['checkout_url']?.toString();
+    if (url == null || url.isEmpty) {
+      throw StateError('checkout session without url');
+    }
+    return url;
   }
 }
