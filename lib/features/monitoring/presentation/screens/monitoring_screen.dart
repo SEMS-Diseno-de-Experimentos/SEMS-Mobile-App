@@ -128,7 +128,7 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
                         ),
                       ),
                       Text(
-                        '${m.lastReadingKwh.toStringAsFixed(1)} kWh',
+                        '${m.lastReadingKw.toStringAsFixed(1)} kW',
                         style: const TextStyle(fontFamily: 'Sora', fontWeight: FontWeight.bold, fontSize: 16),
                       ),
                     ],

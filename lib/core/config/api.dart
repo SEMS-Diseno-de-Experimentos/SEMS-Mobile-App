@@ -77,6 +77,10 @@ Dio _createDio() {
       if (token != null && token.isNotEmpty) {
         options.headers['Authorization'] = 'Bearer $token';
       }
+      // El backend responde los errores en el idioma que pide el cliente; se
+      // usa el mismo que eligio la persona en la app (espanol por defecto).
+      final prefs = await SharedPreferences.getInstance();
+      options.headers['Accept-Language'] = prefs.getString('sems-lang') == 'en' ? 'en-US' : 'es-419';
       handler.next(options);
     },
     onError: (error, handler) {

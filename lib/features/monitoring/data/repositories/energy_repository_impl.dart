@@ -24,17 +24,32 @@ class EnergyRepositoryImpl {
     try {
       final user = await AuthRepositoryImpl.getMe();
       final res = await api.get('$_metersBase/user/${user.id}');
+      // Ultima potencia medida por medidor. Antes se mostraba max_power_watts,
+      // que es la capacidad del equipo en W, rotulada como si fuera energia.
+      final ultima = <String, double>{};
+      try {
+        final lecturas = await api.get('$_readingsBase/user/${user.id}', queryParameters: {'limit': 100});
+        final ordenadas = (lecturas.data as List).cast<Map>().toList()
+          ..sort((a, b) => (b['timestamp']?.toString() ?? '').compareTo(a['timestamp']?.toString() ?? ''));
+        for (final l in ordenadas) {
+          final id = l['meter_id']?.toString();
+          if (id != null && !ultima.containsKey(id)) {
+            ultima[id] = ((l['power_watts'] as num?)?.toDouble() ?? 0) / 1000;
+          }
+        }
+      } catch (_) {
+        // Sin lecturas el medidor se lista igual, con 0 kW.
+      }
       var data = (res.data as List).map((m) {
         final brand = m['brand']?.toString() ?? 'SEMS';
         final model = m['model']?.toString() ?? m['meter_serial']?.toString() ?? 'Meter';
         final statusStr = m['status']?.toString().toUpperCase() ?? '';
         final isActive = statusStr == 'ACTIVE' || statusStr == '0';
-        final lastKwh = (m['max_power_watts'] as num?)?.toDouble() ?? 0.0;
         return EnergyMeter(
           meterId: m['id']?.toString() ?? '',
           name: '$brand $model',
           active: isActive,
-          lastReadingKwh: lastKwh,
+          lastReadingKw: ultima[m['id']?.toString()] ?? 0.0,
         );
       }).toList();
       if (data.isNotEmpty) return data;
@@ -45,7 +60,7 @@ class EnergyRepositoryImpl {
       if (activeDevices.isEmpty) return [];
 
       return [
-        EnergyMeter(meterId: 'mock-meter', name: 'SEMS SmartMeter Commercial', active: true, lastReadingKwh: activeDevices.length * 20.0),
+        EnergyMeter(meterId: 'mock-meter', name: 'SEMS SmartMeter Commercial', active: true, lastReadingKw: activeDevices.length * 20.0),
       ];
     }
   }
