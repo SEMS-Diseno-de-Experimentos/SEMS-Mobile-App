@@ -44,7 +44,7 @@ lib/
 
 1. **Autenticación y Registro Resiliente**:
    - Soporte para cuentas administrativas y de personal.
-   - Aprovisionamiento automático al registrarse de **4 a 9 dispositivos IoT al azar** con marcas y configuraciones reales.
+   - Una cuenta nueva empieza vacía: ya no se le inventan dispositivos ni lecturas al registrarse.
 2. **Dashboard & KPIs en Tiempo Real**:
    - Consumo del mes (kWh y S/), Costo estimado actual y Costo Proyectado a fin de mes.
    - Curva de consumo histórico de los últimos 14 días.
@@ -73,8 +73,10 @@ cd SEMS-Mobile-App
 flutter pub get
 ```
 
-### 2. Configurar Variables de Entorno
-Crea un archivo `.env` en la raíz de `mobile/`:
+### 2. Configurar la URL del backend
+La URL se fija al compilar con `--dart-define`. Sin ella, la app apunta al backend de
+producción (`https://sems-backend-diseno.onrender.com`). Para desarrollo local, crea un
+`.env` (no se versiona):
 ```bash
 cp .env.example .env
 ```
@@ -87,21 +89,34 @@ API_URL=http://localhost:8080
 
 - **En Navegador Chrome / Web**:
   ```bash
-  flutter run -d chrome --web-port=5000
+  flutter run -d chrome --web-port=5000 --dart-define-from-file=.env
   ```
 - **En Emulador Android**:
   ```bash
-  flutter run -d android
+  flutter run -d android --dart-define-from-file=.env
   ```
 
 ---
 
 ## 🧪 Pruebas Automatizadas
 
-Para ejecutar la suite de pruebas unitarias y de integración de flujo completo:
+Suite de pruebas unitarias y de widgets:
 ```bash
-flutter test test/flow_test.dart
+flutter test
 ```
+
+La prueba de punta a punta (`test/flow_test.dart`) corre contra un backend real y se omite si
+no hay credenciales. Las credenciales van en el entorno, nunca en el código:
+```bash
+SEMS_E2E_EMAIL=... SEMS_E2E_PASSWORD=... \
+  flutter test test/flow_test.dart --dart-define=API_URL=http://localhost:8080
+```
+
+### Integración continua
+El workflow `Mobile CI` analiza (`flutter analyze`) y prueba (`flutter test`) en cada push y
+pull request a `develop` y `main`, y compila un APK de release apuntando a producción que se
+descarga desde la ejecución (artefacto `sems-android-apk`) para distribuirlo con Firebase App
+Distribution.
 
 ---
 
